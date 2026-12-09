@@ -1,0 +1,52 @@
+name: cinescale
+
+x-node: &node
+  image: cinescale-spark:3.5.6
+  entrypoint: ["/opt/spark/bin/spark-class"]
+  environment:
+    PYSPARK_PYTHON: python3
+    PYTHONPATH: /opt/spark/python:/opt/spark/python/lib/py4j-0.10.9.7-src.zip
+  volumes:
+    - .:/workspace
+    - ./src:/workspace/src:ro
+    - ./data:/workspace/data:ro
+  networks: [clusternet]
+
+x-health: &health
+  interval: 5s
+  timeout: 4s
+  retries: 20
+
+x-worker: &worker
+  <<: *node
+  pull_policy: never
+  depends_on:
+    node0:
+      condition: service_healthy
+  healthcheck:
+    <<: *health
+    test: ["CMD", "python3", "/workspace/src/distributed/cluster_status.py", "--worker"]
+
+services:
+  node0:
+    <<: *node
+    build: .
+    hostname: node0
+    command: ["org.apache.spark.deploy.master.Master", "--host", "node0", "--port", "7077", "--webui-port", "8080"]
+    ports:
+      - "127.0.0.1:${CINESCALE_UI_PORT:-18080}:8080"
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python3", "/workspace/src/distributed/cluster_status.py", "--master"]
+  node1:
+    <<: *worker
+    hostname: node1
+    command: ["org.apache.spark.deploy.worker.Worker", "--host", "node1", "--cores", "1", "--memory", "1g", "spark://node0:7077"]
+  node2:
+    <<: *worker
+    hostname: node2
+    command: ["org.apache.spark.deploy.worker.Worker", "--host", "node2", "--cores", "1", "--memory", "1g", "spark://node0:7077"]
+
+networks:
+  clusternet:
+    driver: bridge
