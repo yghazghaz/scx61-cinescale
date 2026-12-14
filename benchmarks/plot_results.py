@@ -2,9 +2,9 @@
 
     python3 benchmarks/plot_results.py
 
-Speedup uses the one-worker Spark median for the same dataset as the denominator,
-which is what the checkpoint plan asks for. Nothing is drawn from invented data:
-if the CSV has no cluster rows, the script says what is missing and writes nothing.
+The scaling chart compares the recorded configurations by ratings count. The
+worker speedup chart uses the one-worker Spark median for the same dataset as
+its denominator and requires at least one multi-worker run on that dataset.
 """
 
 import argparse
@@ -16,9 +16,9 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
+from run_benchmarks import DATASET_ROWS
+
 ROOT = Path(__file__).resolve().parents[1]
-ORDER = ["sample", "100k", "1m", "10m", "25m"]
-RATINGS = {"sample": 528, "100k": 100_000, "1m": 1_000_209, "10m": 10_000_054, "25m": 25_000_095}
 INK = "#1f2933"
 MUTED = "#52606d"
 BLUE = "#1f4e79"
@@ -50,15 +50,13 @@ def style(ax, title, xlabel, ylabel):
 
 
 def speedup_chart(medians, out):
-    datasets = [d for d in ORDER if any(k[0] == d and k[1] == "cluster" and k[2] > 1 for k in medians)]
+    datasets = [d for d in DATASET_ROWS if (d, "cluster", 1) in medians
+                and any(k[0] == d and k[1] == "cluster" and k[2] > 1 for k in medians)]
     if not datasets:
-        print("speedup chart skipped: no cluster rows with more than one worker yet")
+        print("speedup chart skipped: no dataset has both a one-worker and a multi-worker run")
         return False
-    dataset = datasets[0]
+    dataset = datasets[-1]
     workers = sorted(k[2] for k in medians if k[0] == dataset and k[1] == "cluster")
-    if 1 not in workers:
-        print(f"speedup chart skipped: no one-worker cluster row for {dataset} to divide by")
-        return False
     base = medians[(dataset, "cluster", 1)]
     measured = [base / medians[(dataset, "cluster", w)] for w in workers]
     fig, ax = plt.subplots(figsize=(7.2, 4.6), dpi=200)
@@ -78,26 +76,27 @@ def speedup_chart(medians, out):
 
 
 def scaling_chart(medians, out):
-    datasets = [d for d in ORDER if any(k[0] == d for k in medians)]
+    datasets = [d for d in DATASET_ROWS if any(k[0] == d for k in medians)]
     if not datasets:
         print("scaling chart skipped: no rows yet")
         return False
     fig, ax = plt.subplots(figsize=(7.2, 4.6), dpi=200)
-    for mode, color in (("local", AMBER), ("cluster", BLUE)):
+    configurations = sorted({key[1:] for key in medians}, reverse=True)
+    for index, (mode, workers) in enumerate(configurations):
         xs, ys = [], []
-        for index, dataset in enumerate(datasets):
-            keys = [k for k in medians if k[0] == dataset and k[1] == mode]
-            if not keys:
-                continue
-            best = min(keys, key=lambda k: medians[k])
-            xs.append(index)
-            ys.append(medians[best])
-        if xs:
-            ax.plot(xs, ys, "-o", color=color, linewidth=2, label=f"{mode} (best worker count)")
-    ax.set_xticks(range(len(datasets)))
-    ax.set_xticklabels([f"{d}\n{RATINGS[d]:,} ratings" for d in datasets], fontsize=9)
-    ax.set_yscale("log")
-    style(ax, "ALS fit time by dataset size", "dataset", "median fit seconds, log scale")
+        for dataset in datasets:
+            key = (dataset, mode, workers)
+            if key in medians:
+                xs.append(DATASET_ROWS[dataset])
+                ys.append(medians[key])
+        label = "Spark local" if mode == "local" else f"Spark cluster, {workers} {'worker' if workers == 1 else 'workers'}"
+        color = AMBER if mode == "local" else BLUE if workers == 5 else f"C{index + 2}"
+        ax.plot(xs, ys, "-o", color=color, linewidth=2, label=label)
+    ax.set_xscale("log")
+    ax.set_xticks([DATASET_ROWS[d] for d in datasets], [d.upper() for d in datasets])
+    ax.minorticks_off()
+    ax.set_ylim(bottom=0)
+    style(ax, "ALS fit time by dataset size", "ratings (log scale)", "median fit seconds")
     ax.legend(frameon=False)
     fig.tight_layout()
     fig.savefig(out, facecolor="white")

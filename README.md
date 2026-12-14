@@ -8,11 +8,11 @@ SCx61 Distributed Computing, BFCAI Benha University, Fall 2026. [Team and contri
 
 ## The problem
 
-A recommendation service learns user preferences from sparse ratings and uses them to rank unseen movies. As ratings grow, a training job may take too long for a single machine. We will time the same Spark MLlib ALS workload on MovieLens 100K, 1M, and 10M in local and cluster modes. MovieLens 25M is a stretch run if resources allow.
+A recommendation service learns user preferences from sparse ratings and uses them to rank unseen movies. CineScale times the same Spark MLlib ALS workload in local and cluster modes on MovieLens 100K, 1M, and 10M. A reproducible 2M subset adds a measurement between 1M and 10M.
 
 ## Architecture
 
-The [Week 1 network layout](docs/checkpoint.md) uses one Docker bridge and three nodes. `node0` hosts the Spark standalone master. `node1` and `node2` each register one worker. The checkpoint also includes a separate one-process NumPy baseline that runs on `node0` or directly on the host.
+One Docker bridge connects the Spark standalone master on `node0` to five workers on `node1` through `node5`. Each worker supplies one core and 1 GiB of executor heap. The [Week 1 checkpoint](docs/checkpoint.md) used two workers and includes the one-process NumPy correctness baseline.
 
 ALS holds the movie factors fixed while updating the user factors, then holds the user factors fixed while updating the movie factors. All user solves within the first half-step are independent. The same is true of the movie solves within the second half-step. Spark distributes these solves in blocks. The serial program performs the solves sequentially. [Spark MLlib ALS guide](https://spark.apache.org/docs/3.5.6/ml-collaborative-filtering.html)
 
@@ -20,7 +20,7 @@ ALS holds the movie factors fixed while updating the user factors, then holds th
 
 Start Docker Desktop or Docker Engine, then run these commands from the repo root. The first build downloads the pinned Spark image and Python dependencies. Subsequent runs can use the bundled sample offline.
 
-On Bash, `bash run.sh checkpoint` starts the cluster, confirms both worker registrations, and runs the serial baseline on the bundled sample.
+On Bash, `bash run.sh checkpoint` starts the cluster, confirms all five worker registrations, and runs the serial baseline on the bundled sample.
 
 ```text
 docker compose up -d --build --wait --wait-timeout 120
@@ -29,7 +29,7 @@ docker compose exec -T node0 python3 src/distributed/cluster_status.py
 docker compose exec -T node0 python3 src/serial/train.py
 ```
 
-Open the [Spark master UI](http://localhost:18080) to see both workers. The serial command prints fit time, held-out RMSE, scored test count, and five recommended movie IDs. Bash users can run the same steps with `bash run.sh up`, `bash run.sh status`, and `bash run.sh`. To run on MovieLens 100K, use the commands below. On Bash, `bash data/download.sh 100k` also downloads the data.
+Open the [Spark master UI](http://localhost:18080) to see all five workers. The serial command prints fit time, held-out RMSE, scored test count, and five recommended movie IDs. Bash users can run the same steps with `bash run.sh up`, `bash run.sh status`, and `bash run.sh`. To run on MovieLens 100K, use the commands below. On Bash, `bash data/download.sh 100k` also downloads the data.
 
 ```text
 python data/download.py 100k
@@ -49,7 +49,19 @@ The first Compose setup sent three builds to the same image tag at once. We move
 
 ## Our extension
 
-**Cached versus uncached training input for repeated fits.** On one fixed Spark cluster, run three ALS fits on the same prepared ratings DataFrame with identical partitions, seed, and model settings. Compare `MEMORY_AND_DISK` persistence of that input against an uncached input. Record cache materialization, per-fit time, and total batch time, including the cache setup cost. Keep MLlib's internal ALS storage settings fixed in both runs. Run this experiment first at 1M, then at 10M if resources allow.
+**Problem it solves.** Find the smallest tested ratings dataset where distributing ALS training reduces fit time.
+
+**Course concept used.** Week 7 Spark and scaling. With movie factors fixed, ALS solves user blocks in parallel. With user factors fixed, it solves movie blocks in parallel. Spark sends tasks and exchanges factor blocks across executors.
+
+**What we built.** Run the same Spark trainer in local mode and on five standalone workers. Use the official MovieLens 100K, 1M, and 10M releases plus a deterministic 2M subset of MovieLens 10M.
+
+**Baseline.** Spark `local[1]` in `node0`. Both modes read the same ratings file, use the same held-out split and ALS settings, and time three fits per configuration. The benchmark checks all five worker registrations and the executor count for every cluster result.
+
+**Result.** Spark local had the lower median fit time at all four tested sizes. At 2M ratings, Spark local took **17.06 s** and five workers took **24.05 s**. At the full 10M, Spark local took **33.21 s** and five workers took **45.39 s**.
+
+**Proof.** Run `bash run.sh crossover 2m 100k 1m 10m` after preparing the inputs. [Results and chart](docs/crossover.md) · [PowerShell commands](benchmarks/README.md#five-worker-crossover)
+
+**Limits.** All containers share one physical host. The two configurations offer different core budgets, so the comparison measures fit time for those configurations. A capacity claim needs a defined time target or a failed run.
 
 ## Spark ALS, correctness and benchmarks
 
@@ -66,7 +78,7 @@ Correctness runs both programs on the same held-out pairs and prints PASS when t
 python3 tests/test_correctness.py --dataset 100k --ratings data/raw/100k/u.data
 ```
 
-Equal scored counts is the real split check, because both programs drop the pairs whose user or movie never appears in training. The RMSE tolerance is set from measured behaviour: at a fixed seed the two implementations differ by at most 0.0064 on 100K and 0.0013 on 1M, while Spark's own RMSE moves by 0.0119 across seeds alone. Recommendation lists are not compared: the two implementations share the same error but not the same factor coordinates.
+The shared split formula selects the held-out pairs, and the scored counts check that both programs drop the same number of rows with unseen users or movies. The RMSE tolerance comes from earlier runs. At a fixed seed the two implementations differed by up to 0.0064 on 100K and 0.0013 on 1M. Spark's RMSE varied by 0.0119 across seeds.
 
 Benchmarks record one CSV row per timed run, then summarise medians and the speedup against the one-worker median:
 
@@ -76,7 +88,7 @@ python3 benchmarks/run_benchmarks.py --summarize
 python3 benchmarks/plot_results.py
 ```
 
-The cache experiment keeps the setup cost separate from each fit and runs one untimed warm-up first:
+The supplementary cache experiment keeps the setup cost separate from each fit and runs one untimed warm-up first:
 
 ```text
 python3 benchmarks/cache_experiment.py --dataset 1m --ratings data/raw/1m/ratings.dat --fits 3
@@ -88,7 +100,7 @@ Both programs hold out the same pairs, using the same formula, `(user * 73856093
 
 ## Limitations and next steps
 
-This Compose cluster runs on one physical host and shares its CPU, RAM, and storage. The final crossover applies to the tested setup. For the main comparison, use the same Spark MLlib ALS job in local and cluster modes. Use the NumPy run as the course baseline and correctness reference. The distributed ALS job, the correctness check and the scaling benchmarks are complete and reported under Results.
+Use the NumPy baseline as the correctness reference. The crossover experiment compares two configurations of the same Spark MLlib job.
 
 ## Tech stack
 
@@ -100,7 +112,7 @@ SCx61 course staff and the Week 1 cluster lab, BFCAI Benha University. MovieLens
 
 - Zhou et al. (2008), [Large-Scale Parallel Collaborative Filtering for the Netflix Prize](https://doi.org/10.1007/978-3-540-68880-8_32).
 - Harper and Konstan (2015), [The MovieLens Datasets: History and Context](https://doi.org/10.1145/2827872).
-## Results
+## Earlier checkpoint results
 
 Every timing below was produced on the team's machine, inside the Compose cluster
 from this repository, with rank 10, 10 iterations, regularization 0.1, seed 42,
@@ -139,15 +151,13 @@ one remote worker is 1.26x slower than local. Local against cluster, 1M: local
 one remote worker is 1.17x faster than local, and the smallest tested dataset
 where the cluster median beats the local median is 1M.
 
-See [docs/speedup.png](speedup.png) for worker scaling against the ideal line,
+See [docs/speedup.png](docs/speedup.png) for worker scaling against the ideal line,
 now with a series for 100K and a series for 1M, and
-[docs/scaling.png](scaling.png) for median fit time by dataset size, now with
+[docs/scaling.png](docs/scaling.png) for median fit time by dataset size, now with
 local, one-worker and two-worker cluster points at both 100K and 1M, so the
 crossover between the two datasets is visible on the chart.
 
-Quality is identical across modes within each dataset, as it must be, because
-every mode runs the same split with the same settings: test RMSE 0.913757 on
-100K with 19,964 scored rows and 0.87034 on 1M with 199,663 scored rows.
+The earlier runs scored 19,964 ratings at 0.913757 RMSE on 100K and 199,663 ratings at 0.87034 RMSE on 1M, with matching values across modes at the recorded precision.
 
 ### Why the cluster wins at 1M and not at 100K
 

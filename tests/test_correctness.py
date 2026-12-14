@@ -9,9 +9,8 @@ Prints one line per check and a final PASS or FAIL. Exit code 0 on PASS, 1 on FA
     python3 tests/test_correctness.py --serial-json benchmarks/raw/serial_100k_s42.json \
         --spark-json benchmarks/raw/spark_cluster_100k_s42.json
 
-The tolerance is on the RMSE only. The scored-row count is checked exactly,
-because equal counts mean the two programs held out the same pairs, and a
-difference there is a split bug rather than a modelling difference.
+The tolerance is on the RMSE only. Both programs use the same pair-based split
+formula and the test checks that their total, held-out, and scored counts agree.
 
 Why 0.02 absolute RMSE at the same seed: measured on 100K, the largest gap
 between the two implementations at a fixed seed was 0.0064, and Spark's own RMSE
@@ -33,7 +32,7 @@ SERIAL = ROOT / "src" / "serial" / "train.py"
 SPARK = ROOT / "src" / "distributed" / "train_spark.py"
 
 # Total ratings in each official release, used to validate the input.
-EXPECTED_RATINGS = {"100k": 100_000, "1m": 1_000_209, "10m": 10_000_054, "25m": 25_000_095}
+EXPECTED_RATINGS = {"100k": 100_000, "1m": 1_000_209, "2m": 2_000_000, "10m": 10_000_054, "25m": 25_000_095}
 DEFAULT_TOLERANCE = 0.02
 
 

@@ -1,7 +1,32 @@
 # Benchmarks
 
-Two result files, both written by scripts here, both empty until someone runs
-them on a real machine. No row in either file is a placeholder or an estimate.
+## Five-worker crossover
+
+Prepare the ratings, start the cluster, and verify registrations from the repository root.
+
+```sh
+python data/download.py 100k
+python data/download.py 1m
+python data/download.py 2m
+docker compose up -d --build --wait --wait-timeout 120
+docker compose exec -T node0 python3 src/distributed/cluster_status.py
+```
+
+If port 18080 is already in use, set `CINESCALE_UI_PORT` to a free port before starting Compose. This only changes the host address for the master UI.
+
+The `2m` download also prepares the full `10m` input. Run `bash run.sh crossover` for all four sizes or `bash run.sh crossover 2m` for just the two-million-row comparison. The script runs three fits in each mode and appends to `benchmarks/crossover_repro.csv`. Start with a fresh results path for each session if you want session-specific medians. Set `CINESCALE_RESULTS` to change the output path in the container.
+
+From PowerShell, both modes for 2M can be reproduced with these commands. Substitute the dataset key and path from [the ratings table](../data/README.md) to run another size.
+
+```powershell
+docker compose exec -T node0 python3 -u benchmarks/run_benchmarks.py --dataset 2m --ratings data/raw/2m/ratings.dat --mode cluster --workers 5 --repeats 3 --results benchmarks/crossover_repro.csv
+docker compose exec -T node0 python3 -u benchmarks/run_benchmarks.py --dataset 2m --ratings data/raw/2m/ratings.dat --mode local --local-cores 1 --repeats 3 --results benchmarks/crossover_repro.csv
+python benchmarks/run_benchmarks.py --summarize --results benchmarks/crossover_repro.csv
+python -m pip install matplotlib
+python benchmarks/plot_results.py --results benchmarks/crossover_repro.csv --docs docs/reproduced-crossover
+```
+
+[`crossover_results.csv`](crossover_results.csv) records all 24 fits from the five-worker comparison. The historical `results.csv` and `cache_results.csv` record the earlier one- and two-worker experiments.
 
 ## results.csv, from run_benchmarks.py
 
@@ -10,9 +35,9 @@ One row per timed run.
 | column | meaning |
 | --- | --- |
 | timestamp_utc | when the run started |
-| dataset | sample, 100k, 1m, 10m, 25m |
+| dataset | sample, 100k, 1m, 2m, 10m, 25m |
 | mode | local or cluster |
-| workers | registered Spark workers when the run happened, a label you must make true |
+| workers | verified worker count in cluster mode, or the baseline label `1` in local mode |
 | repeat | 1-based repetition inside the batch |
 | fit_seconds | als.fit only |
 | prepare_seconds | read, parse and materialize of the training rows |
@@ -27,7 +52,7 @@ Commands:
 
 ```text
 python3 benchmarks/run_benchmarks.py --dataset 100k --ratings data/raw/100k/u.data --mode local --workers 1 --repeats 3
-docker compose exec -T node0 python3 benchmarks/run_benchmarks.py --dataset 100k --ratings data/raw/100k/u.data --mode cluster --workers 2 --repeats 3 --note "node0 master, node1+node2 workers"
+docker compose exec -T node0 python3 benchmarks/run_benchmarks.py --dataset 100k --ratings data/raw/100k/u.data --mode cluster --workers 5 --repeats 3
 python3 benchmarks/run_benchmarks.py --summarize
 python3 benchmarks/plot_results.py
 ```
@@ -36,8 +61,7 @@ python3 benchmarks/plot_results.py
 speedup against the one-worker median for the same dataset, the local against
 cluster comparison, and the smallest tested dataset where the cluster wins.
 
-`--workers` is not enforced by the script. Bring up the matching cluster first and
-say in `--note` how, so the row can be audited later.
+Cluster runs require exactly `--workers` active workers before starting. Each result also checks that the application reports the driver plus that many executor addresses.
 
 ## cache_results.csv, from cache_experiment.py
 

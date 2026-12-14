@@ -34,7 +34,7 @@ from pyspark.sql import functions as F
 
 
 # Column delimiter of each official release, matching src/serial/train.py.
-DELIMITERS = {"sample": ",", "100k": "\t", "1m": "::", "10m": "::", "25m": ","}
+DELIMITERS = {"sample": ",", "100k": "\t", "1m": "::", "2m": "::", "10m": "::", "25m": ","}
 SAMPLE = Path(__file__).resolve().parents[2] / "data" / "sample" / "ratings.csv"
 
 # The shared split. These five numbers are the contract with src/serial/train.py
