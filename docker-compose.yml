@@ -3,7 +3,7 @@ name: cinescale
 x-node: &node
   image: cinescale-spark:3.5.6
   entrypoint: ["/opt/spark/bin/spark-class"]
-  environment:
+  environment: &spark-env
     PYSPARK_PYTHON: python3
     PYTHONPATH: /opt/spark/python:/opt/spark/python/lib/py4j-0.10.9.7-src.zip
   volumes:
@@ -20,6 +20,9 @@ x-health: &health
 x-worker: &worker
   <<: *node
   pull_policy: never
+  environment:
+    <<: *spark-env
+    SPARK_DAEMON_MEMORY: 512m
   depends_on:
     node0:
       condition: service_healthy
@@ -46,6 +49,18 @@ services:
     <<: *worker
     hostname: node2
     command: ["org.apache.spark.deploy.worker.Worker", "--host", "node2", "--cores", "1", "--memory", "1g", "spark://node0:7077"]
+  node3:
+    <<: *worker
+    hostname: node3
+    command: ["org.apache.spark.deploy.worker.Worker", "--host", "node3", "--cores", "1", "--memory", "1g", "spark://node0:7077"]
+  node4:
+    <<: *worker
+    hostname: node4
+    command: ["org.apache.spark.deploy.worker.Worker", "--host", "node4", "--cores", "1", "--memory", "1g", "spark://node0:7077"]
+  node5:
+    <<: *worker
+    hostname: node5
+    command: ["org.apache.spark.deploy.worker.Worker", "--host", "node5", "--cores", "1", "--memory", "1g", "spark://node0:7077"]
 
 networks:
   clusternet:

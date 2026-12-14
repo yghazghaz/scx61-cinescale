@@ -17,18 +17,16 @@ the difference between the two runs should be distribution, not tuning.
 | | `--mode local` | `--mode standalone` |
 | --- | --- | --- |
 | Master | `local[N]`, N from `--local-cores`, default 1 | `spark://node0:7077` |
-| Where it runs | one JVM on the machine that started it | driver in `node0`, executors in `node1` and `node2` |
+| Where it runs | one JVM on the machine that started it | driver in `node0`, executors on `node1` through `node5` |
 | Executor sizing | not applicable | `--executor-cores 1`, `--executor-memory 1g`, optional `spark.cores.max` |
-| Evidence in the output | `master` is `local[1]`, `executors` has one address | `master` is `spark://node0:7077`, `executors` lists three addresses |
+| Evidence in the output | `master` is `local[1]`, `executors` has one address | `master` is `spark://node0:7077`, `executors` lists one driver address and five executor addresses |
 
 `--mode cluster` is the same mode as `--mode standalone`. The team's tools pass
 `cluster`; `standalone` is accepted because the checkpoint guide uses that word.
 The JSON always reports `"mode": "cluster"` and records what was typed in
 `mode_flag`, so a row in the CSV means the same thing whichever spelling produced it.
 
-If `executors` comes back with a single address in cluster mode, the workers never
-joined and the run is a local run wearing a cluster label. That is the first thing
-to check before recording a timing.
+The benchmark runner verifies worker registrations before each cluster trial and checks that Spark reports the expected number of executor addresses afterward.
 
 ### 2. Where fit time is measured, and exactly what it covers
 

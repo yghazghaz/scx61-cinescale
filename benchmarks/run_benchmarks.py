@@ -15,14 +15,13 @@ with a header and no rows until someone runs it.
     # medians and speedup from whatever rows exist
     python3 benchmarks/run_benchmarks.py --summarize
 
-`--workers` is a label for the cluster that was up when the run happened. It is
-not enforced by this script: bring up the matching cluster first, and note how in
-`--note` so the row can be audited later.
+Cluster runs check that the requested workers are registered and that Spark
+reports one executor per worker plus its driver.
 
 CSV schema, one row per run:
 
   timestamp_utc      when the run started
-  dataset            sample, 100k, 1m, 10m, 25m
+  dataset            sample, 100k, 1m, 2m, 10m, 25m
   mode               local or cluster
   workers            registered Spark workers for this run
   repeat             1-based repetition number inside the batch
@@ -54,7 +53,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SPARK = ROOT / "src" / "distributed" / "train_spark.py"
+CLUSTER_STATUS = ROOT / "src" / "distributed" / "cluster_status.py"
 RESULTS = ROOT / "benchmarks" / "results.csv"
+DATASET_ROWS = {"sample": 528, "100k": 100_000, "1m": 1_000_209,
+                "2m": 2_000_000, "10m": 10_000_054, "25m": 25_000_095}
 
 FIELDS = [
     "timestamp_utc", "dataset", "mode", "workers", "repeat",
@@ -78,6 +80,11 @@ def ram_gb():
 
 def one_run(args, repeat):
     """Run the training program once and return the row to record."""
+    if args.mode == "cluster":
+        check = subprocess.run([sys.executable, str(CLUSTER_STATUS), "--expect-workers", str(args.workers)])
+        if check.returncode:
+            raise SystemExit(check.returncode)
+    started = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     command = [
         sys.executable, str(SPARK),
         "--mode", args.mode,
@@ -100,8 +107,13 @@ def one_run(args, repeat):
         raise SystemExit(1)
     start = completed.stdout.find("{")
     result = json.loads(completed.stdout[start:])
+    if args.dataset != "sample" and result["ratings"] != DATASET_ROWS[args.dataset]:
+        raise SystemExit(f"Expected {DATASET_ROWS[args.dataset]:,} ratings for {args.dataset}, got {result['ratings']:,}")
+    executors = result.get("executors") or []
+    if args.mode == "cluster" and len(executors) != args.workers + 1:
+        raise SystemExit(f"Expected one driver and {args.workers} executor addresses, got {executors}")
     return {
-        "timestamp_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "timestamp_utc": started,
         "dataset": result["dataset"],
         "mode": result["mode"],
         "workers": args.workers,
@@ -119,7 +131,7 @@ def one_run(args, repeat):
         "user_blocks": result["user_blocks"],
         "item_blocks": result["item_blocks"],
         "master": result["master"],
-        "executors": " ".join(result.get("executors") or []),
+        "executors": " ".join(executors),
         "cores": os.cpu_count(),
         "ram_gb": ram_gb(),
         "host": socket.gethostname(),
@@ -128,11 +140,10 @@ def one_run(args, repeat):
 
 
 def append(path, rows):
-    new = not path.exists()
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=FIELDS)
-        if new:
+        if handle.tell() == 0:
             writer.writeheader()
         writer.writerows(rows)
 
@@ -159,14 +170,15 @@ def summarize(path):
         key = (row["dataset"], row["mode"], int(row["workers"]))
         groups.setdefault(key, []).append(float(row["fit_seconds"]))
 
+    datasets = sorted({key[0] for key in groups}, key=DATASET_ROWS.__getitem__)
     print(f"{'dataset':8} {'mode':8} {'workers':>7} {'runs':>5} {'median fit s':>13} {'min':>9} {'max':>9}")
-    for key in sorted(groups):
+    for key in sorted(groups, key=lambda key: (DATASET_ROWS[key[0]], *key[1:])):
         times = groups[key]
         print(f"{key[0]:8} {key[1]:8} {key[2]:>7} {len(times):>5} {median(times):>13.4f} {min(times):>9.4f} {max(times):>9.4f}")
 
     print()
     print("Worker scaling against the one-worker Spark median, per dataset:")
-    for dataset in sorted({key[0] for key in groups}):
+    for dataset in datasets:
         base = groups.get((dataset, "cluster", 1))
         if not base:
             print(f"  {dataset}: no one-worker cluster row yet")
@@ -180,7 +192,8 @@ def summarize(path):
 
     print()
     print("Local against cluster, per dataset:")
-    for dataset in sorted({key[0] for key in groups}):
+    winning = []
+    for dataset in datasets:
         local = local_times(dataset)
         cluster_keys = [k for k in groups if k[0] == dataset and k[1] == "cluster"]
         if not local or not cluster_keys:
@@ -189,17 +202,14 @@ def summarize(path):
         best = min(cluster_keys, key=lambda k: median(groups[k]))
         local_median = median(local)
         cluster_median = median(groups[best])
-        verdict = "cluster faster" if cluster_median < local_median else "local faster"
+        if cluster_median < local_median:
+            winning.append(dataset)
+            verdict = "cluster faster"
+        else:
+            verdict = "tie" if cluster_median == local_median else "local faster"
         print(f"  {dataset}: local {local_median:.4f} s, cluster({best[2]}) {cluster_median:.4f} s, {verdict}")
 
     print()
-    winning = []
-    for dataset in sorted({key[0] for key in groups}):
-        local = local_times(dataset)
-        cluster_keys = [k for k in groups if k[0] == dataset and k[1] == "cluster"]
-        if local and cluster_keys:
-            if median(groups[min(cluster_keys, key=lambda k: median(groups[k]))]) < median(local):
-                winning.append(dataset)
     if winning:
         print(f"Smallest tested dataset where the cluster median beats the local median: {winning[0]}")
     else:
@@ -211,10 +221,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--summarize", action="store_true", help="Print medians and speedups from the CSV")
     parser.add_argument("--results", type=Path, default=RESULTS)
-    parser.add_argument("--dataset", default="100k", choices=("sample", "100k", "1m", "10m", "25m"))
+    parser.add_argument("--dataset", default="100k", choices=DATASET_ROWS)
     parser.add_argument("--ratings", type=Path)
     parser.add_argument("--mode", choices=("local", "cluster"), default="local")
-    parser.add_argument("--workers", type=int, default=1, help="Registered workers for this run, as a label")
+    parser.add_argument("--workers", type=int, default=1, help="Expected registered workers in cluster mode")
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--local-cores", type=int, default=1)
     parser.add_argument("--rank", type=int, default=10)
@@ -230,17 +240,17 @@ def main():
         return summarize(args.results)
     if args.dataset != "sample" and args.ratings is None:
         parser.error("--ratings is required for a MovieLens dataset")
-    if args.repeats < 1:
-        parser.error("--repeats must be at least 1")
+    if min(args.repeats, args.workers, args.local_cores) < 1:
+        parser.error("--repeats, --workers and --local-cores must be at least 1")
 
-    rows = []
+    fit_times = []
     for repeat in range(1, args.repeats + 1):
         row = one_run(args, repeat)
+        append(args.results, [row])
         print(f"run {repeat}/{args.repeats}: fit {row['fit_seconds']} s, rmse {row['test_rmse']}, scored {row['test_scored']}")
-        rows.append(row)
-    append(args.results, rows)
-    print(f"appended {len(rows)} rows to {args.results}")
-    print(f"median fit for this batch: {median([r['fit_seconds'] for r in rows]):.4f} s")
+        fit_times.append(row['fit_seconds'])
+    print(f"appended {len(fit_times)} rows to {args.results}")
+    print(f"median fit for this batch: {median(fit_times):.4f} s")
     return 0
 
 

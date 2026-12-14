@@ -1,10 +1,10 @@
 # Checkpoint
 
-The Week 1 course cluster uses a Docker bridge named `clusternet` and three nodes named `node0`, `node1`, and `node2`. CineScale keeps those roles and runs Spark's master and worker processes directly in the containers. Each worker is healthy once the master lists it as `ALIVE`.
+The Week 1 course cluster used a Docker bridge named `clusternet` and three nodes named `node0`, `node1`, and `node2`. The five-worker setup extends the same network and roles to `node3` through `node5`. Each worker is healthy once the master lists it as `ALIVE`.
 
 ## Verified on 8 December 2026
 
-`docker compose up -d --build --wait --wait-timeout 120` completed with all three services healthy. The status command returned `Spark master ALIVE. Registered workers: node1, node2`. The web UI is published on host port 18080 because this machine already had a listener on 8080. `CINESCALE_UI_PORT` can override the host port.
+On the checkpoint revision, `docker compose up -d --build --wait --wait-timeout 120` completed with all three services healthy. The status command returned `Spark master ALIVE. Registered workers: node1, node2`. The web UI defaults to host port 18080. `CINESCALE_UI_PORT` can override the host port.
 
 The bundled SparkPi example completed with one executor on `node1` and one on `node2` and printed `Pi is roughly 3.1364189205236506`.
 
