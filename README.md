@@ -57,7 +57,9 @@ The first Compose setup sent three builds to the same image tag at once. We move
 
 **Baseline.** Spark `local[1]` in `node0`. Both modes read the same ratings file, use the same held-out split and ALS settings, and time three fits per configuration. The benchmark checks all five worker registrations and the executor count for every cluster result.
 
-**Proof.** Run `bash run.sh crossover` after preparing the inputs. See the [benchmark commands](benchmarks/README.md#five-worker-crossover) for the PowerShell equivalent and the chart command.
+**Result.** Spark local had the lower median fit time at all four tested sizes. At 2M ratings, Spark local took **17.06 s** and five workers took **24.05 s**. At the full 10M, Spark local took **33.21 s** and five workers took **45.39 s**.
+
+**Proof.** Run `bash run.sh crossover 2m 100k 1m 10m` after preparing the inputs. [Results and chart](docs/crossover.md) · [PowerShell commands](benchmarks/README.md#five-worker-crossover)
 
 **Limits.** All containers share one physical host. The two configurations offer different core budgets, so the comparison measures fit time for those configurations. A capacity claim needs a defined time target or a failed run.
 

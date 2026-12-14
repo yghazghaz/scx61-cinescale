@@ -48,11 +48,9 @@ this repo. Anything not yet measured stays marked TODO and is not spoken.
 - The 2M dataset samples every fifth rating from the full 10M file. Both modes use the same sample.
 
 ## 7. Results (Islam)
-- docs/scaling.png: median fit time by dataset size, local against cluster.
-- docs/speedup.png: worker speedup against the ideal line.
-- State the smallest tested size where the cluster median beats the local median, or
-  state that no tested size did. Both are results; do not round up to a story.
-- TODO: both charts are drawn only from real rows.
+- Show [the crossover chart](crossover/scaling.png) and its 2M result. The median was 17.06 s on one local Spark core and 24.05 s on five workers.
+- Reproduce the slide number with `bash run.sh crossover 2m` after preparing the dataset.
+- Spark local had the lower median at all four sizes through 10M on the shared Docker host. [Timings and method](crossover.md)
 
 ## 8. Cache experiment (Ahmed)
 - Question: with three repeated fits on the same prepared input, does persisting it

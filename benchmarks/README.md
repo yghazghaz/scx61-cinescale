@@ -26,7 +26,7 @@ python -m pip install matplotlib
 python benchmarks/plot_results.py --results benchmarks/crossover_repro.csv --docs docs/reproduced-crossover
 ```
 
-The historical `results.csv` and `cache_results.csv` record the earlier one- and two-worker experiments.
+[`crossover_results.csv`](crossover_results.csv) records all 24 fits from the five-worker comparison. The historical `results.csv` and `cache_results.csv` record the earlier one- and two-worker experiments.
 
 ## results.csv, from run_benchmarks.py
 

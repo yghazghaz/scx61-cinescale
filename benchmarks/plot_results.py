@@ -2,9 +2,9 @@
 
     python3 benchmarks/plot_results.py
 
-Speedup uses the one-worker Spark median for the same dataset as the denominator,
-which is what the checkpoint plan asks for. Nothing is drawn from invented data:
-if the CSV has no cluster rows, the script says what is missing and writes nothing.
+The scaling chart compares the recorded configurations by ratings count. The
+worker speedup chart uses the one-worker Spark median for the same dataset as
+its denominator and requires at least one multi-worker run on that dataset.
 """
 
 import argparse
@@ -95,8 +95,8 @@ def scaling_chart(medians, out):
     ax.set_xscale("log")
     ax.set_xticks([DATASET_ROWS[d] for d in datasets], [d.upper() for d in datasets])
     ax.minorticks_off()
-    ax.set_yscale("log")
-    style(ax, "ALS fit time by dataset size", "ratings (log scale)", "median fit seconds (log scale)")
+    ax.set_ylim(bottom=0)
+    style(ax, "ALS fit time by dataset size", "ratings (log scale)", "median fit seconds")
     ax.legend(frameon=False)
     fig.tight_layout()
     fig.savefig(out, facecolor="white")
