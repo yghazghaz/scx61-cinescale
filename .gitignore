@@ -11,3 +11,4 @@ __pycache__/
 .vscode/
 /data/raw/
 /benchmarks/crossover_repro.csv
+/benchmarks/worker_scaling_repro.csv

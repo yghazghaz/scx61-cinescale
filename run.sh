@@ -5,15 +5,38 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 command=${1:-run}
 if (($#)); then shift; fi
 
+start_cluster() {
+  if ! docker compose build; then
+    case "$(docker info --format '{{.Architecture}}')" in
+      x86_64|amd64) wheel_platform=manylinux2014_x86_64 ;;
+      aarch64|arm64) wheel_platform=manylinux2014_aarch64 ;;
+      *) return 1 ;;
+    esac
+    printf 'Preparing the pinned Linux Python wheels on the host before retrying the build.\n'
+    "${PYTHON:-$(command -v python || command -v python3)}" -m pip download --platform "$wheel_platform" --python-version 3.10 \
+      --only-binary=:all: --dest .wheelhouse -r requirements.txt
+    docker compose build
+  fi
+  docker compose up -d --no-build --wait --wait-timeout 120
+}
+
 case "$command" in
-  up) docker compose up -d --build --wait --wait-timeout 120 ;;
+  up) start_cluster ;;
   checkpoint)
-    docker compose up -d --build --wait --wait-timeout 120
+    start_cluster
     docker compose exec -T node0 python3 src/distributed/cluster_status.py
     docker compose exec -T node0 python3 src/serial/train.py "$@"
     ;;
+  demo)
+    start_cluster
+    docker compose exec -T node0 python3 src/distributed/cluster_status.py
+    docker compose exec -T node0 python3 src/serial/train.py
+    docker compose exec -T node0 python3 src/distributed/train_spark.py --mode cluster
+    ;;
   status) docker compose exec -T node0 python3 src/distributed/cluster_status.py "$@" ;;
   run) docker compose exec -T node0 python3 src/serial/train.py "$@" ;;
+  test) docker compose exec -T node0 python3 tests/test_correctness.py --mode cluster "$@" ;;
+  bench) bash benchmarks/run_benchmarks.sh "$@" ;;
   crossover)
     results=${CINESCALE_RESULTS:-benchmarks/crossover_repro.csv}
     datasets=("$@")
@@ -35,5 +58,5 @@ case "$command" in
     docker compose exec -T node0 python3 benchmarks/run_benchmarks.py --summarize --results "$results"
     ;;
   down) docker compose down ;;
-  *) printf 'Usage: bash run.sh [checkpoint|up|status|run|crossover|down]\n' >&2; exit 2 ;;
+  *) printf 'Usage: bash run.sh [demo|checkpoint|up|status|run|test|bench|crossover|down]\n' >&2; exit 2 ;;
 esac
