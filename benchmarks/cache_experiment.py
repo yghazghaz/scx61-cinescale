@@ -171,9 +171,9 @@ def main():
 
     ratings = spark_train.load_ratings(spark, path, args.dataset)
     bucket = (
-        F.col("user") * spark_train.USER_MULTIPLIER
-        + F.col("movie") * spark_train.MOVIE_MULTIPLIER
-        + (args.seed % spark_train.SPLIT_MODULUS) * spark_train.SEED_MULTIPLIER
+        F.col("user") * spark_train.USER_FACTOR
+        + F.col("movie") * spark_train.MOVIE_FACTOR
+        + (args.seed % spark_train.SPLIT_MODULUS) * spark_train.SEED_FACTOR
     ) % spark_train.SPLIT_MODULUS
     train = (
         ratings.withColumn("is_test", bucket < spark_train.SPLIT_CUTOFF)

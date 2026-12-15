@@ -26,7 +26,11 @@ python -m pip install matplotlib
 python benchmarks/plot_results.py --results benchmarks/crossover_repro.csv --docs docs/reproduced-crossover
 ```
 
-[`crossover_results.csv`](crossover_results.csv) records all 24 fits from the five-worker comparison. The historical `results.csv` and `cache_results.csv` record the earlier one- and two-worker experiments.
+[`crossover_results.csv`](crossover_results.csv) records all 24 fits from the five-worker comparison. The historical `checkpoint_results.csv` and `cache_results.csv` record the earlier one- and two-worker experiments.
+
+## Worker scaling on MovieLens 100K
+
+Run `bash benchmarks/run_benchmarks.sh` for three fit measurements each at 1, 2, and 4 workers. The wrapper restores all five workers when it exits. The recorded comparison pools the runs committed in `checkpoint_results.csv` and reports the median, speedup relative to one worker, and efficiency. [Measured worker scaling](../docs/worker-scaling.md)
 
 ## results.csv, from run_benchmarks.py
 

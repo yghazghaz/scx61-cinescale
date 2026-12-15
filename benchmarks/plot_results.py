@@ -55,7 +55,7 @@ def speedup_chart(medians, out):
     if not datasets:
         print("speedup chart skipped: no dataset has both a one-worker and a multi-worker run")
         return False
-    dataset = datasets[-1]
+    dataset = max(datasets, key=lambda d: sum(k[:2] == (d, "cluster") for k in medians))
     workers = sorted(k[2] for k in medians if k[0] == dataset and k[1] == "cluster")
     base = medians[(dataset, "cluster", 1)]
     measured = [base / medians[(dataset, "cluster", w)] for w in workers]
