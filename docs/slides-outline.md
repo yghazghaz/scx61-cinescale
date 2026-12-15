@@ -32,7 +32,7 @@ this repo. Anything not yet measured stays marked TODO and is not spoken.
 - Where 0.02 comes from: measured gap between the two implementations at a fixed seed
   is 0.0064 on 100K and 0.0013 on 1M, and Spark alone moves 0.0119 across seeds.
 - Do not compare recommendation lists. Same error, different factor coordinates.
-- TODO for the slide: paste the PASS output from the machine that ran it.
+- Show the recorded PASS output in [final verification](final-verification.md).
 
 ## 5. What broke on the first build (Anas)
 - Three Compose services built and exported to the same image tag.
@@ -59,7 +59,7 @@ this repo. Anything not yet measured stays marked TODO and is not spoken.
   partitions and same ALS settings.
 - benchmarks/cache_experiment.py runs one untimed warm-up first, because the first
   fit in a JVM carries class loading and JIT and would flatter whichever mode ran second.
-- TODO: numbers from benchmarks/cache_results.csv.
+- Show the second batch, where the three-fit total fell from 28.73 s to 20.59 s including cache setup.
 
 ## 9. What it means and what it does not (Anas)
 - All six containers share one host's CPU, RAM, and disk. The crossover applies to this resource configuration.
@@ -67,4 +67,4 @@ this repo. Anything not yet measured stays marked TODO and is not spoken.
   stated training-time target.
 
 ## 10. Demo and questions (Ahmed)
-- 3 to 5 minute recorded demo, docs/slides.pdf, and the live commands as fallback.
+- Use the [slides](slides.pdf), the [narrated walkthrough](demo.mp4), and the [live commands](demo.md).
