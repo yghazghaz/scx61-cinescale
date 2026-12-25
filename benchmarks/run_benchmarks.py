@@ -100,6 +100,8 @@ def one_run(args, repeat):
         command += ["--ratings", str(args.ratings)]
     if args.mode == "local":
         command += ["--local-cores", str(args.local_cores)]
+    if args.zero_locality_wait:
+        command += ["--zero-locality-wait"]
     completed = subprocess.run(command, capture_output=True, text=True)
     if completed.returncode != 0:
         print(f"run {repeat} failed with {completed.returncode}")
@@ -107,6 +109,8 @@ def one_run(args, repeat):
         raise SystemExit(1)
     start = completed.stdout.find("{")
     result = json.loads(completed.stdout[start:])
+    if args.zero_locality_wait and result.get("locality_wait") != "0s":
+        raise SystemExit("Spark did not apply the requested zero locality wait")
     if args.dataset != "sample" and result["ratings"] != DATASET_ROWS[args.dataset]:
         raise SystemExit(f"Expected {DATASET_ROWS[args.dataset]:,} ratings for {args.dataset}, got {result['ratings']:,}")
     executors = result.get("executors") or []
@@ -135,7 +139,7 @@ def one_run(args, repeat):
         "cores": os.cpu_count(),
         "ram_gb": ram_gb(),
         "host": socket.gethostname(),
-        "note": args.note or "",
+        "note": " | ".join(filter(None, (args.note, "spark.locality.wait=0s" if args.zero_locality_wait else None))),
     }
 
 
@@ -227,6 +231,7 @@ def main():
     parser.add_argument("--workers", type=int, default=1, help="Expected registered workers in cluster mode")
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--local-cores", type=int, default=1)
+    parser.add_argument("--zero-locality-wait", action="store_true", help="Set Spark's locality wait to 0 seconds in cluster mode")
     parser.add_argument("--rank", type=int, default=10)
     parser.add_argument("--iterations", type=int, default=10)
     parser.add_argument("--reg", type=float, default=0.1)
@@ -242,6 +247,8 @@ def main():
         parser.error("--ratings is required for a MovieLens dataset")
     if min(args.repeats, args.workers, args.local_cores) < 1:
         parser.error("--repeats, --workers and --local-cores must be at least 1")
+    if args.zero_locality_wait and args.mode != "cluster":
+        parser.error("--zero-locality-wait requires --mode cluster")
 
     fit_times = []
     for repeat in range(1, args.repeats + 1):

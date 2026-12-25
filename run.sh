@@ -21,6 +21,7 @@ start_cluster() {
 }
 
 case "$command" in
+  dashboard) "${PYTHON:-$(command -v python || command -v python3)}" src/dashboard/server.py "$@" ;;
   up) start_cluster ;;
   checkpoint)
     start_cluster
@@ -58,5 +59,5 @@ case "$command" in
     docker compose exec -T node0 python3 benchmarks/run_benchmarks.py --summarize --results "$results"
     ;;
   down) docker compose down ;;
-  *) printf 'Usage: bash run.sh [demo|checkpoint|up|status|run|test|bench|crossover|down]\n' >&2; exit 2 ;;
+  *) printf 'Usage: bash run.sh [dashboard|demo|checkpoint|up|status|run|test|bench|crossover|down]\n' >&2; exit 2 ;;
 esac

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CineScale Control Dashboard</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><strong>CineScale</strong><span class="context">Control dashboard</span></div>
+    <a id="spark-link" target="_blank" rel="noopener">Spark Master UI <span aria-hidden="true">↗</span></a>
+  </header>
+  <main>
+    <div class="intro">
+      <span class="eyebrow">SCx61 · Spark ALS</span>
+      <h1>Cluster control</h1>
+      <p>Start the cluster, verify the model, and compare fit times.</p>
+    </div>
+    <div class="top-grid">
+      <section class="panel" aria-labelledby="cluster-title">
+        <div class="section-heading"><h2 id="cluster-title">Spark cluster</h2><span class="badge" id="master" role="status">Connecting</span></div>
+        <div class="worker-count"><strong id="count">–</strong><span>/ 5 workers online</span></div>
+        <ul id="workers" aria-label="Worker status"></ul>
+        <div class="actions"><label for="worker-target">Workers</label><select id="worker-target"><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option></select><button data-action="start" disabled>Apply workers</button><button data-action="stop" class="secondary" disabled>Stop cluster</button></div>
+      </section>
+      <section class="panel" aria-labelledby="controls-title">
+        <div class="section-heading"><h2 id="controls-title">Run project</h2><span class="badge" id="job" role="status">Idle</span></div>
+        <div class="actions run-actions"><button data-action="demo" disabled>Run sample demo</button><button class="secondary" data-action="correctness" disabled>Verify MovieLens 100K</button></div>
+        <div class="benchmark-control">
+          <div class="actions benchmark-fields">
+            <div><label for="mode">Execution mode</label><select id="mode"><option value="compare">Local vs. cluster</option><option value="local">Local Spark (1 core)</option><option value="cluster">Cluster only</option></select></div>
+            <div><label for="dataset">Dataset</label><select id="dataset"><option value="100k">MovieLens 100K</option><option value="1m">MovieLens 1M</option><option value="2m" selected>MovieLens 2M subset</option><option value="10m">MovieLens 10M</option></select></div>
+            <div><label for="repeats">Fits per mode</label><select id="repeats"><option value="1">1 (quick demo)</option><option value="3" selected>3</option></select></div>
+          </div>
+          <label class="tuning" for="zero-locality-wait"><input type="checkbox" id="zero-locality-wait"> Set cluster locality wait to 0 seconds</label>
+          <div class="actions benchmark-run"><button class="secondary" data-action="crossover" disabled>Run benchmark</button><small id="mode-note"></small></div>
+        </div>
+        <p id="error" role="alert" hidden></p>
+      </section>
+    </div>
+    <section class="panel output" aria-labelledby="output-title">
+      <div class="section-heading"><h2 id="output-title">Run output</h2><span class="output-label">Local console</span></div>
+      <pre id="log" tabindex="0" aria-label="Command output">Choose an action to see its output here.</pre>
+    </section>
+    <section class="panel latest" id="latest" aria-labelledby="latest-title" hidden>
+      <h2 id="latest-title">Latest benchmark</h2>
+      <p class="note" id="latest-note"></p>
+      <div class="table-scroll"><table><thead><tr><th scope="col">Execution</th><th scope="col">Fits</th><th scope="col">Median fit</th><th scope="col">RMSE</th><th scope="col">Scored ratings</th></tr></thead><tbody id="latest-rows"></tbody></table></div>
+    </section>
+    <section class="results" aria-labelledby="results-title">
+      <div class="intro compact"><span class="eyebrow">Recorded benchmarks</span><h2 id="results-title">Performance comparison</h2><p>Median ALS fit time from three runs per configuration. Lower is faster.</p></div>
+      <div class="top-grid results-grid">
+        <div class="panel"><h3>MovieLens 2M · 3 and 5 workers</h3><div class="legend"><span>One local core</span><span>Cluster</span></div><div id="crossover"></div></div>
+        <div class="panel"><h3>Worker scaling on 100K</h3><table><thead><tr><th scope="col">Workers</th><th scope="col">Median fit</th><th scope="col">Speedup</th></tr></thead><tbody id="scaling"></tbody></table><p class="note" id="comparison-note"></p></div>
+      </div>
+      <div class="panel followup"><h3>Separate 2M follow-up</h3><p class="note">Three fresh fits per configuration on the same host. These fits measure the effect of locality settings.</p><div class="table-scroll"><table><thead><tr><th scope="col">Execution</th><th scope="col">Median fit</th></tr></thead><tbody id="followup"></tbody></table></div></div>
+    </section>
+  </main>
+</body>
+</html>

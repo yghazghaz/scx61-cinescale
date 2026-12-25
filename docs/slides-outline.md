@@ -8,6 +8,8 @@ this repo. Anything not yet measured stays marked TODO and is not spoken.
 - One sentence: we time the same Spark ALS job on one machine and on a cluster, and
   report the smallest tested MovieLens size where the cluster is faster.
 - Show the repo, then `docker compose up -d --build --wait` and `bash run.sh checkpoint`.
+- For the browser demo, open the [control dashboard](dashboard.md), point to the five live workers, and select **Run sample demo**.
+- To show a fresh comparison, choose **2 workers**, **Local vs. cluster**, **MovieLens 100K**, and **1 fit**. Point to fit time, RMSE, and scored ratings in **Latest benchmark**.
 - Fallback if the first build stalls: the recorded run in docs/checkpoint.md.
 
 ## 2. Architecture and what ALS holds fixed (Yousef Mohamed, 0:45-1:35)
@@ -48,9 +50,9 @@ this repo. Anything not yet measured stays marked TODO and is not spoken.
 - The 2M dataset samples every fifth rating from the full 10M file. Both modes use the same sample.
 
 ## 7. Results (Islam)
-- Show [the crossover chart](crossover/scaling.png) and its 2M result. The median was 17.06 s on one local Spark core and 24.05 s on five workers.
-- Reproduce the slide number with `bash run.sh crossover 2m` after preparing the dataset.
-- Spark local had the lower median at all four sizes through 10M on the shared Docker host. [Timings and method](crossover.md)
+- Lead with the [2M worker comparison](../benchmarks/worker_comparison_2m.csv). The median fit was 13.79 s on one local Spark core, 12.25 s with 3 workers, and 12.81 s with 5 workers. Three workers had the lowest median in this session. The ranges for the two cluster sizes overlap.
+- Repeat the three configurations using the [dashboard sequence](dashboard.md).
+- The new session ran three fits per configuration in this order: 3 workers, 5 workers, then local Spark. All nine fits scored 400,218 held-out ratings at RMSE 0.879487.
 
 ## 8. Cache experiment (Ahmed)
 - Question: with three repeated fits on the same prepared input, does persisting it

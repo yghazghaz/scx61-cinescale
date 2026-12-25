@@ -32,6 +32,8 @@ python benchmarks/plot_results.py --results benchmarks/crossover_repro.csv --doc
 
 Run `bash benchmarks/run_benchmarks.sh` for three fit measurements each at 1, 2, and 4 workers. The wrapper restores all five workers when it exits. The recorded comparison pools the runs committed in `checkpoint_results.csv` and reports the median, speedup relative to one worker, and efficiency. [Measured worker scaling](../docs/worker-scaling.md)
 
+The [same-host comparison](../docs/same-host-worker-scaling.md) uses nine separate fits in [same-host-results.csv](same-host-results.csv). The control dashboard uses this series for worker scaling.
+
 ## results.csv, from run_benchmarks.py
 
 One row per timed run.

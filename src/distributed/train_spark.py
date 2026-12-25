@@ -96,6 +96,8 @@ def build_session(args, mode):
         builder = builder.master(args.master or args.cluster_master)
         builder = builder.config("spark.executor.cores", str(args.executor_cores))
         builder = builder.config("spark.executor.memory", args.executor_memory)
+        if args.zero_locality_wait:
+            builder = builder.config("spark.locality.wait", "0s")
         if args.total_executor_cores:
             builder = builder.config("spark.cores.max", str(args.total_executor_cores))
     if args.driver_host:
@@ -158,6 +160,8 @@ def parse_args():
     parser.add_argument("--executor-cores", type=int, default=1)
     parser.add_argument("--executor-memory", default="1g")
     parser.add_argument("--total-executor-cores", type=int, help="spark.cores.max in cluster mode")
+    parser.add_argument("--zero-locality-wait", action="store_true",
+                        help="Cluster only: schedule tasks immediately without waiting for preferred locality")
     parser.add_argument("--driver-host",
                         help="spark.driver.host, needed when the driver runs outside the cluster network")
     parser.add_argument("--dataset", choices=DELIMITERS, default="sample")
@@ -174,6 +178,8 @@ def parse_args():
                         help="Do not cache the training rows, so fit time includes reading them")
     parser.add_argument("--output", type=Path, help="Also write the JSON result to this path")
     args = parser.parse_args()
+    if args.zero_locality_wait and args.mode == "local":
+        parser.error("--zero-locality-wait requires cluster or standalone mode")
 
     if args.dataset != "sample" and args.ratings is None:
         parser.error("--ratings is required for a MovieLens dataset")
@@ -250,6 +256,7 @@ def main():
         "mode": mode,
         "mode_flag": args.mode,
         "master": spark.sparkContext.master,
+        "locality_wait": spark.sparkContext.getConf().get("spark.locality.wait", "3s"),
         "executors": executors_seen(spark),
         "dataset": args.dataset,
         "ratings": total_ratings,

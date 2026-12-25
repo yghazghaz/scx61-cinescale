@@ -9,5 +9,5 @@ The course submission calls for a voiced screen recording and a public-view YouT
 | Problem and system | Present the [architecture](architecture.png) and the local-versus-cluster question. |
 | Startup | Run `docker compose up -d --build --wait` and `bash run.sh status`. Show the five workers in the master UI. |
 | Correctness | Run `bash run.sh run` for the sample, then `bash run.sh test --dataset 100k --ratings data/raw/100k/u.data` after downloading MovieLens 100K. |
-| Results | Show the [crossover chart](crossover.md) and the [worker-speedup chart](speedup.png). |
+| Results | Show the [2M comparison](../README.md#movielens-2m-results) and [slides](slides.pdf). |
 | Debugging | Show the image-build collision, the shared image fix, and the verification in the [failure report](FAILURE_LOG.md). |

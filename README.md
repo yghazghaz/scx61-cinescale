@@ -1,6 +1,6 @@
 # CineScale
 
-CineScale measures how MovieLens ALS training time changes with data size and asks when a Spark cluster first beats Spark on one machine.
+CineScale measures how MovieLens ALS training time changes with data size and compares worker counts on a shared host.
 
 ## Team
 
@@ -8,7 +8,13 @@ SCx61 Distributed Computing, BFCAI Benha University, Fall 2026. [Team and contri
 
 ## Demo
 
+**[Try CineScale Cinema online](https://cinescale-cinema.blueraccoon64.chatgpt.site)**
+
+For local use, install dependencies with `python -m pip install -r requirements.txt`. Run `python -m src.cinema.server --download` from this checkout and open [CineScale Cinema](http://127.0.0.1:8787). The cinema includes personalized recommendations, a customer watchlist, and an admin view for catalog editing and the recorded ALS results. [Cinema setup and presentation walkthrough](docs/cinema.md)
+
 [Watch the 3:36 narrated demo](docs/demo.mp4) · [Demo commands](docs/demo.md) · [Presentation PDF](docs/slides.pdf)
+
+Run `python src/dashboard/server.py` and open [CineScale Control](http://127.0.0.1:8765) to manage the local cluster and see the recorded results. [Dashboard setup and controls](docs/dashboard.md)
 
 ![Spark master UI with five active workers and completed CineScale runs](docs/screenshots/spark-master.png)
 
@@ -54,16 +60,19 @@ docker compose down
 
 To run only the serial demo on the host, use Python 3.10–3.13 with `python -m pip install -r requirements.txt` and `python src/serial/train.py`.
 
-## Results
+## MovieLens 2M results
 
-| Ratings | Spark local median (s) | Five-worker median (s) |
-| ---: | ---: | ---: |
-| 100,000 | 7.1751 | 11.2761 |
-| 1,000,209 | 9.8154 | 13.6184 |
-| 2,000,000 | 17.0575 | 24.0543 |
-| 10,000,054 | 33.2118 | 45.3885 |
+Three workers had the lowest median ALS fit time in this session. All nine fits scored the same 400,218 held-out ratings at RMSE 0.879487.
 
-[Full comparison](docs/crossover.md) · [Worker speedup and efficiency](docs/worker-scaling.md) · [Earlier measurements and the cache experiment](docs/earlier-results.md)
+| Spark configuration | Median fit | Range across three fits |
+| --- | ---: | ---: |
+| Local, one core | 13.79 s | 13.64–13.91 s |
+| Three workers | 12.25 s | 12.19–12.91 s |
+| Five workers | 12.81 s | 12.21–14.46 s |
+
+The cluster ranges overlap. All containers shared one host, and the results depend on resource allocation and run order.
+
+[2M locality follow-up](docs/locality-experiment.md) · [2M worker comparison](benchmarks/worker_comparison_2m.csv) · [Worker speedup and efficiency](docs/same-host-worker-scaling.md) · [Earlier measurements and the cache experiment](docs/earlier-results.md)
 
 Run `bash run.sh bench` for the MovieLens 100K worker-scaling benchmark.
 
@@ -82,7 +91,7 @@ The first Compose setup sent three builds to the same image tag at once. We move
 
 ## Limitations and next steps
 
-Use the NumPy baseline as the correctness reference. The crossover experiment compares two configurations of the same Spark MLlib job.
+Use the NumPy baseline as the correctness reference. The 2M experiment compares three configurations of the same Spark MLlib job.
 
 ## Tech stack
 
@@ -96,16 +105,12 @@ SCx61 course staff and the Week 1 cluster lab, BFCAI Benha University. MovieLens
 - Harper and Konstan (2015), [The MovieLens Datasets: History and Context](https://doi.org/10.1145/2827872).
 ## Our extension
 
-**Problem it solves.** Find the smallest tested ratings dataset where distributing ALS training reduces fit time.
+**Problem it solves.** Measure how worker count affects ALS fit time on a fixed ratings dataset.
 
 **Course concept used.** Week 7 Spark and scaling. With movie factors fixed, ALS solves user blocks in parallel. With user factors fixed, it solves movie blocks in parallel. Spark sends tasks and exchanges factor blocks across executors.
 
-**What we built.** Run the same Spark trainer in local mode and on five standalone workers. Use the official MovieLens 100K, 1M, and 10M releases plus a deterministic 2M subset of MovieLens 10M.
+**Experiment.** We timed the same Spark MLlib job on MovieLens 2M with three workers, five workers, then one local core. Each configuration used the same split and ALS settings.
 
-**Baseline.** Spark `local[1]` in `node0`. Both modes read the same ratings file, use the same held-out split and ALS settings, and time three fits per configuration. The benchmark checks all five worker registrations and the executor count for every cluster result.
-
-**Result.** Spark local had the lower median fit time at all four tested sizes. At 2M ratings, Spark local took **17.06 s** and five workers took **24.05 s**. At the full 10M, Spark local took **33.21 s** and five workers took **45.39 s**.
-
-**Proof.** Run `bash run.sh crossover 2m 100k 1m 10m` after preparing the inputs. [Results and chart](docs/crossover.md) · [PowerShell commands](benchmarks/README.md#five-worker-crossover)
+**Reproduction.** Prepare the 2M input and follow the [control dashboard instructions](docs/dashboard.md). The [nine individual fits](benchmarks/worker_comparison_2m.csv) are the source for the presentation.
 
 **Limits.** All containers share one physical host. The two configurations offer different core budgets, so the comparison measures fit time for those configurations. A capacity claim needs a defined time target or a failed run.

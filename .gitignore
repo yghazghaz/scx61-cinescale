@@ -12,3 +12,4 @@ __pycache__/
 /data/raw/
 /benchmarks/crossover_repro.csv
 /benchmarks/worker_scaling_repro.csv
+/benchmarks/dashboard_runs/
